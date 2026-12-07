@@ -1,4 +1,0 @@
-games
-user
-admin
-msfadmin
