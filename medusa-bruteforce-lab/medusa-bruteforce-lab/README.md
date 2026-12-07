@@ -109,7 +109,7 @@ medusa -h 192.168.56.102 -U smb_users.txt -P passwords_spray.txt \
 enum4linux -U 192.168.56.102
 ```
 
-![Enumeração de usuários via SMB](images/ .png)
+![Enumeração de usuários via SMB](images/enum4_output.png)
 
 ### Password spraying
 
