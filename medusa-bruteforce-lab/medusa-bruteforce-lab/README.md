@@ -91,7 +91,7 @@ medusa -h 192.168.56.102 -U smb_users.txt -P passwords_spray.txt \
 
 ### Resultado
 
-- Credencial encontrada: `admin:password` *(preencher)*
+- Credencial encontrada: `admin:password`
 - Nível de segurança do DVWA testado: *(Low)*
 
 ### Mitigação recomendada
