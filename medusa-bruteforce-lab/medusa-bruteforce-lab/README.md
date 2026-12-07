@@ -6,12 +6,6 @@ contra serviços e aplicações propositalmente vulneráveis. O projeto inclui
 reconhecimento, execução dos ataques, validação do acesso obtido e
 recomendações de mitigação para cada cenário.
 
-> ⚠️ **Aviso:** este laboratório foi executado exclusivamente em ambiente
-> isolado (rede host-only, sem acesso à internet durante os testes),
-> contra máquinas intencionalmente vulneráveis (Metasploitable 2 e DVWA).
-> As técnicas aqui descritas nunca devem ser aplicadas contra sistemas
-> reais sem autorização explícita.
-
 ## Objetivo
 
 Implementar, documentar e compartilhar um projeto prático utilizando Kali
@@ -19,35 +13,16 @@ Linux e a ferramenta Medusa, em conjunto com ambientes vulneráveis
 (Metasploitable 2 e DVWA), para simular cenários de ataque de força bruta
 e exercitar medidas de prevenção.
 
-## Estrutura do repositório
-
-```
-.
-├── README.md
-├── wordlists/
-│   ├── users.txt            # usuários de teste
-│   ├── passwords.txt        # senhas de teste (força bruta)
-│   └── spray_passwords.txt  # senhas comuns (password spraying)
-├── scripts/
-│   ├── dvwa_bruteforce.py   # força bruta no DVWA com suporte a token CSRF
-│   └── smb_spray.sh         # automação do password spraying em SMB
-└── images/                  # capturas de tela do laboratório
-```
-
 ## Ambiente de testes
 
 | VM | Função | IP |
 |---|---|---|
 | Kali Linux (usuário `lxavier`) | Máquina atacante | `192.168.56.101` |
-| Metasploitable 2 | Alvo vulnerável (FTP, SMB, DVWA) | `192.168.56.XXX` *(preencher com o IP real)* |
+| Metasploitable 2 | Alvo vulnerável (FTP, SMB, DVWA) | `192.168.56.102` |
 
 - Ambas as VMs configuradas apenas com **Adapter 1 em modo Host-only**
   (VirtualBox Host-Only Ethernet Adapter), sem pastas compartilhadas,
   clipboard, drag-and-drop, USB ou porta serial habilitados.
-- O NAT (Adapter 2) no Kali foi usado apenas temporariamente, para
-  instalar o DVWA e suas dependências (Apache, MariaDB, PHP), e
-  desativado antes da execução dos ataques — mantendo o laboratório
-  isolado durante os testes.
 - Conectividade validada com `ping` entre as VMs antes de iniciar.
 
 ## Cenário 1 — Força bruta em FTP (vsftpd)
@@ -55,97 +30,86 @@ e exercitar medidas de prevenção.
 ### Reconhecimento
 
 ```bash
-nmap -p 21 -sV 192.168.56.XXX
+nmap -sV 192.168.56.102
 ```
 
-![Reconhecimento do serviço FTP](images/01-ftp-nmap.png)
+![Reconhecimento do serviço FTP](images/nmap_IP.png)
 
 ### Ataque com Medusa
 
 ```bash
-medusa -h 192.168.56.XXX -U wordlists/users.txt -P wordlists/passwords.txt -M ftp -t 4
+medusa -h 192.168.56.102 -U usuarios.txt -P passwords.txt -M ftp -t 4
 ```
 
-![Execução do Medusa contra o FTP](images/02-ftp-medusa.png)
+![Execução do Medusa contra o FTP](images/applying_medusa.png)
 
 ### Validação do acesso
 
 ```bash
-ftp 192.168.56.XXX
+ftp 192.168.56.102
 ```
 
-![Login FTP validado com a credencial encontrada](images/03-ftp-login.png)
+![Login FTP validado com a credencial encontrada](images/validating_ftp_access.png)
 
 ### Resultado
 
-- Credencial encontrada: `USUARIO:SENHA` *(preencher)*
-- Tempo aproximado de execução: *(preencher)*
+- Credencial encontrada: `msfadmin:msfadmin`.
+- Tempo aproximado de execução: *~5 segundos*
 
 ### Mitigação recomendada
 
 - Desabilitar login anônimo e remover usuários padrão de teste.
-- Implementar bloqueio de conta após N tentativas falhas (ex.: `fail2ban`).
+- Implementar bloqueio de conta após N tentativas falhas.
 - Substituir FTP por SFTP/FTPS com autenticação baseada em certificados.
-- Monitorar e alertar sobre múltiplas tentativas de login falhas
-  (`/var/log/vsftpd.log`).
+- Monitorar e alertar sobre múltiplas tentativas de login falhas.
 
 ## Cenário 2 — Automação de tentativas em formulário web (DVWA)
 
 ### Reconhecimento do formulário
 
 Identificação dos campos do formulário de login (`username`, `password`,
-`Login`) e do token CSRF (`user_token`) via DevTools do navegador (F12 >
-Network).
+`Login`) via DevTools do navegador (F12 > Network).
 
-![Inspeção do formulário de login do DVWA](images/04-dvwa-form.png)
+![Inspeção do formulário de login do DVWA](images/accessing_DVWA_loginfailed.png)
 
 ### Ataque
 
 Com Medusa (módulo `web-form`):
 
 ```bash
-medusa -h 192.168.56.XXX -U wordlists/users.txt -P wordlists/passwords.txt \
+medusa -h 192.168.56.102 -U smb_users.txt -P passwords_spray.txt \
   -M web-form \
   -m FORM:"/dvwa/login.php:username=^USER^&password=^PASS^&Login=Login:F=Login failed" \
   -T 4
 ```
 
-Ou, quando o DVWA exige renovação do token CSRF a cada tentativa, com o
-script auxiliar em Python:
-
-```bash
-python3 scripts/dvwa_bruteforce.py --host 192.168.56.XXX --user admin --wordlist wordlists/passwords.txt
-```
-
-![Execução do ataque contra o formulário do DVWA](images/05-dvwa-attack.png)
+![Execução do ataque contra o formulário do DVWA](images/bruteforcing_webforms.png)
 
 ### Validação
 
-![Login no DVWA com a credencial encontrada](images/06-dvwa-login.png)
+![Login no DVWA com a credencial encontrada](images/Logged_to_DVWA.png)
 
 ### Resultado
 
-- Credencial encontrada: `USUARIO:SENHA` *(preencher)*
-- Nível de segurança do DVWA testado: *(Low / Medium / High)*
+- Credencial encontrada: `admin:password` *(preencher)*
+- Nível de segurança do DVWA testado: *(Low)*
 
 ### Mitigação recomendada
 
 - Implementar CAPTCHA após algumas tentativas falhas.
-- Rate limiting por IP/usuário (ex.: ModSecurity ou middleware da aplicação).
+- Rate limiting por IP/usuário.
 - Bloqueio temporário de conta após tentativas consecutivas.
 - Autenticação multifator (MFA).
-- Garantir que tokens CSRF realmente invalidem sessões antigas a cada uso.
 
 ## Cenário 3 — Password spraying em SMB com enumeração de usuários
 
 ### Enumeração de usuários
 
 ```bash
-nmap -p 139,445 --script smb-enum-users 192.168.56.XXX
-enum4linux -U 192.168.56.XXX
+enum4linux -U 192.168.56.102
 ```
 
-![Enumeração de usuários via SMB](images/07-smb-enum.png)
+![Enumeração de usuários via SMB](images/enum4_output(3).png)
 
 ### Password spraying
 
@@ -154,27 +118,27 @@ password spraying testa poucas senhas comuns contra muitos usuários,
 reduzindo o risco de bloqueio de conta:
 
 ```bash
-./scripts/smb_spray.sh 192.168.56.XXX wordlists/users.txt wordlists/spray_passwords.txt 30
+medusa -h 192.168.56.102 -U smb_users.txt -P passwords_spray.txt -M smbnt -t 2 -T 50
 ```
 
-![Execução do password spraying contra o SMB](images/08-smb-spray.png)
+![Execução do password spraying contra o SMB](images/smb_accountfound.png)
 
 ### Validação
 
 ```bash
-smbclient -L //192.168.56.XXX -U usuario_encontrado%senha_encontrada
+smbclient -L 192.168.56.102 -U msfadmin%msfadmin
 ```
 
-![Acesso validado via SMB](images/09-smb-access.png)
+![Acesso validado via SMB](images/loggedin_smb.png)
 
 ### Resultado
 
-- Credencial encontrada: `USUARIO:SENHA` *(preencher)*
+- Credencial encontrada: `msfadmin:msfadmin`
 
 ### Mitigação recomendada
 
-- Política de bloqueio de conta (lockout threshold) com janela de observação.
-- Desabilitar SMBv1 e enumeração anônima (`restrict anonymous`).
+- Política de bloqueio de conta com janela de observação.
+- Desabilitar SMBv1 e enumeração anônima.
 - Monitoramento de eventos de autenticação (SIEM) para detectar padrões de
   spraying (muitos usuários, poucas senhas, curto intervalo entre tentativas).
 - Políticas de senha forte combinadas com MFA quando possível.
